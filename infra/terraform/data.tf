@@ -27,10 +27,10 @@ resource "aws_db_parameter_group" "mysql" {
 }
 
 resource "aws_db_instance" "main" {
-  identifier                      = "${local.name}-mysql"
-  engine                          = "mysql"
-  engine_version                  = "8.4"
-  instance_class                  = var.db_instance_class
+  identifier     = "${local.name}-mysql"
+  engine         = "mysql"
+  engine_version = "8.4"
+  instance_class = var.db_instance_class
   # Nunca pasar solo a Extended Support (cobra aparte) cuando la versión deje de tener soporte estándar.
   engine_lifecycle_support        = "open-source-rds-extended-support-disabled"
   allocated_storage               = 20
@@ -64,15 +64,15 @@ resource "aws_elasticache_subnet_group" "main" {
 }
 
 resource "aws_elasticache_cluster" "redis" {
-  count                = var.enable_redis ? 1 : 0
-  cluster_id           = "${local.name}-redis"
-  engine               = "redis"
-  engine_version       = "7.1"
-  node_type            = var.redis_node_type
-  num_cache_nodes      = 1
-  port                 = 6379
-  subnet_group_name    = aws_elasticache_subnet_group.main[0].name
-  security_group_ids   = [aws_security_group.redis.id]
+  count                    = var.enable_redis ? 1 : 0
+  cluster_id               = "${local.name}-redis"
+  engine                   = "redis"
+  engine_version           = "7.1"
+  node_type                = var.redis_node_type
+  num_cache_nodes          = 1
+  port                     = 6379
+  subnet_group_name        = aws_elasticache_subnet_group.main[0].name
+  security_group_ids       = [aws_security_group.redis.id]
   snapshot_retention_limit = 1
 }
 

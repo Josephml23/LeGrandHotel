@@ -55,6 +55,30 @@ Detalle y costos: `infra/README.md`. Estrategia general de cambio de servidor: `
   se indican las dos versiones.
 - Todos los comandos de `terraform` se ejecutan **desde la raíz del repositorio** con `-chdir=infra/terraform`.
 
+### Cómo comprobar que vas bien (y qué pegarle a Claude)
+
+`infra/scripts/verificar-aws.sh` revisa, **sin crear ni cambiar nada** en AWS, si lo que llevas hecho está bien. Nunca imprime
+una contraseña ni el valor de un secreto (de SSM solo dice si el parámetro existe), así que su salida se puede pegar en el chat.
+
+```bash
+bash infra/scripts/verificar-aws.sh           # antes del apply: herramientas, cuenta, tfvars y certificado
+bash infra/scripts/verificar-aws.sh despues   # después del apply: secretos en SSM, imagen, instancias y /health
+```
+
+Cada línea empieza con `OK`, `FALTA` o `AVISO`. Resuelve los `FALTA` en el orden en que salen. Qué hace cada quien:
+
+| Lo haces tú (lleva tus claves, tu tarjeta o tu dominio) | Lo puede hacer Claude con lo que le pegues |
+| --- | --- |
+| Crear la cuenta de AWS, MFA y el usuario IAM; `aws configure` | Leer la salida de `verificar-aws.sh` y decir qué paso sigue |
+| Comprar el dominio y crear los registros DNS | Rellenar `terraform.tfvars` a partir de los valores que le des (dominios, ARN del certificado, correo) |
+| Pedir el certificado y validarlo | Revisar la salida de `terraform plan` y avisar del costo antes del `apply` |
+| `terraform apply` (es lo que empieza a cobrar) | Diagnosticar un error de `apply`, del workflow o de `/health` a partir del texto del error |
+| Cargar `APP_KEY`, las claves de Google y `DEMO_PASSWORD` en SSM | Corregir `infra/` y `.github/` si el `plan` o el `apply` revelan un hueco |
+| Crear el environment y las variables en GitHub | |
+
+**Regla de oro: no pegues claves.** Ni `AWS_SECRET_ACCESS_KEY`, ni `APP_KEY`, ni contraseñas, ni el contenido de
+`terraform.tfstate`. Para el `apply` pega solo el resumen del final (`Plan: X to add...`) y los errores.
+
 ---
 
 ## 1. Cuenta de AWS y usuario IAM

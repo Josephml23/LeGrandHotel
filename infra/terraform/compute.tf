@@ -111,11 +111,11 @@ resource "aws_launch_template" "api" {
 
 # ── ALB con HTTPS y health check a /api/v1/health ──
 resource "aws_lb" "api" {
-  name               = "${local.name}-alb"
-  load_balancer_type = "application"
-  security_groups    = [aws_security_group.alb.id]
-  subnets            = aws_subnet.public[*].id
-  idle_timeout       = 15
+  name                       = "${local.name}-alb"
+  load_balancer_type         = "application"
+  security_groups            = [aws_security_group.alb.id]
+  subnets                    = aws_subnet.public[*].id
+  idle_timeout               = 15
   drop_invalid_header_fields = true
 }
 

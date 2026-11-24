@@ -35,8 +35,8 @@ resource "aws_iam_role_policy" "github_deploy" {
     Statement = [
       { Effect = "Allow", Action = ["ecr:GetAuthorizationToken"], Resource = "*" },
       {
-        Effect = "Allow"
-        Action = ["ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage", "ecr:BatchGetImage", "ecr:DescribeImages"]
+        Effect   = "Allow"
+        Action   = ["ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage", "ecr:BatchGetImage", "ecr:DescribeImages"]
         Resource = aws_ecr_repository.api.arn
       },
       { Effect = "Allow", Action = ["s3:ListBucket"], Resource = [aws_s3_bucket.web.arn, aws_s3_bucket.backups.arn] },
@@ -48,7 +48,7 @@ resource "aws_iam_role_policy" "github_deploy" {
         Resource = "*"
       },
       # GetParameter: el paso "Imagen actual (para rollback)" lee la imagen vigente; sin él siempre daba "none".
-      { Effect = "Allow", Action = ["ssm:GetParameter", "ssm:PutParameter"], Resource ="arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/legrandhotel/${var.environment}/API_IMAGE" }
+      { Effect = "Allow", Action = ["ssm:GetParameter", "ssm:PutParameter"], Resource = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/legrandhotel/${var.environment}/API_IMAGE" }
     ]
   })
 }
