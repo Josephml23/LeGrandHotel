@@ -113,6 +113,9 @@ if (!profiles[PROFILE]) throw new Error(`PROFILE desconocido: ${PROFILE}`)
 
 export const options = {
   stages: profiles[PROFILE].stages,
+  // setup() inicia sesión con USERS recepcionistas de forma secuencial; con muchos usuarios y latencia
+  // de red (p. ej. pruebas remotas) 60 s no alcanzan. Se puede subir con SETUP_TIMEOUT (p. ej. 300s).
+  setupTimeout: __ENV.SETUP_TIMEOUT || '60s',
   thresholds: {
     ...profiles[PROFILE].thresholds,
     'http_req_duration{tipo:lectura}': ['p(95)<800'],

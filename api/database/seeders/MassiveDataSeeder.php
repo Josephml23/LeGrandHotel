@@ -36,8 +36,10 @@ class MassiveDataSeeder extends Seeder
             RoomType::create(['name' => 'Suite', 'amenities' => ['Wi-Fi', 'Smart TV', 'Jacuzzi', 'Minibar'], 'capacity' => 4, 'price_per_night' => 450]),
         ]);
 
-        // Habitaciones 1000-1049 para no chocar con las de demostración.
-        $rooms = collect(range(0, self::ROOMS - 1))->map(fn ($i) => [
+        // Habitaciones 1000+ para no chocar con las de demostración. El total se puede subir con
+        // MASSIVE_ROOMS (p. ej. para que las pruebas de carga de reservas tengan disponibilidad de sobra).
+        $roomCount = max(1, (int) env('MASSIVE_ROOMS', self::ROOMS));
+        $rooms = collect(range(0, $roomCount - 1))->map(fn ($i) => [
             'room_type_id' => $types[$i % $types->count()]->id,
             'number' => (string) (1000 + $i),
             'floor' => 10 + intdiv($i, 10),
@@ -63,7 +65,9 @@ class MassiveDataSeeder extends Seeder
         }
         $clientIds = DB::table('clients')->orderByDesc('id')->limit(self::CLIENTS)->pluck('id')->all();
 
-        $perRoom = intdiv(self::RESERVATIONS, max(1, $roomRows->count()));
+        // Total de reservas configurable con MASSIVE_RESERVATIONS (para pruebas a escala, p. ej. 50000).
+        $reservationTarget = max(1, (int) env('MASSIVE_RESERVATIONS', self::RESERVATIONS));
+        $perRoom = intdiv($reservationTarget, max(1, $roomRows->count()));
         $rows = [];
         foreach ($roomRows as $room) {
             $cursor = CarbonImmutable::now()->subDays(250);
