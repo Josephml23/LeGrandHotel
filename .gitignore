@@ -11,6 +11,11 @@ infra/terraform/*.tfstate
 infra/terraform/*.tfstate.*
 infra/terraform/terraform.tfvars
 infra/terraform/.terraform.lock.hcl
+infra/azure/.terraform/
+infra/azure/*.tfstate
+infra/azure/*.tfstate.*
+infra/azure/terraform.tfvars
+infra/azure/.terraform.lock.hcl
 
 # Artefactos locales de herramientas
 .taste-skill/inspect/

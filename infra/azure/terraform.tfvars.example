@@ -1,0 +1,37 @@
+# Copia a terraform.tfvars (está en .gitignore) y completa. NO subas secretos al repositorio.
+
+# Suscripción de Azure (obligatorio para plan/apply; para validate puede quedar vacío).
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+location                = "eastus"
+static_web_app_location = "eastus2" # SWA no existe en eastus
+
+# Dominios (ya comprados en Hostinger).
+api_domain = "api.legranhotel.store"
+web_domain = "app.legranhotel.store"
+
+# Primer apply en false: los dominios propios exigen el DNS creado antes. Tras crear los CNAME/TXT que
+# imprime `terraform output dns_records_hint`, ponlo en true y vuelve a aplicar.
+enable_custom_domains = false
+
+# Orígenes extra para CORS mientras convivan Render y Azure (la app Flutter no lo necesita).
+# extra_frontend_origins = ["https://legrandhotel-web.onrender.com"]
+
+# Tamaños (los de la demo).
+app_service_plan_sku = "B1"
+mysql_sku            = "B_Standard_B1ms"
+
+# Imagen de la API en el ACR (se sube a mano antes del primer arranque).
+api_image_name = "legrandhotel-api:latest"
+
+# Presupuesto con alerta por correo (déjalo vacío para no crear el presupuesto por Terraform).
+budget_email      = "tu-correo@tecsup.edu.pe"
+budget_limit_usd  = 10
+budget_start_date = "2026-12-01T00:00:00Z"
+budget_end_date   = "2027-12-01T00:00:00Z"
+
+# ── Secretos: mejor cargarlos a mano en los App Settings o por TF_VAR_*; NO los pongas aquí si subes tfvars.
+# app_key              = "base64:..."          # php artisan key:generate --show
+# google_client_id     = "..."
+# google_client_secret = "..."
+# demo_password        = "..."                 # solo si vas a sembrar (RUN_SEED=true)

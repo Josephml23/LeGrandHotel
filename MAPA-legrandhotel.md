@@ -53,3 +53,33 @@ Riesgos/costos: 60–75 USD/mes 24/7 con Redis; unos 45 sin Redis ni NAT (EC2 t3
 - M2: `RecepcionScreen` con 4 pestañas (Hoy, Reservar, Habitaciones, Cochera) sobre endpoints reales. Huecos conocidos: Hoy y Cochera traen solo 50 filas sin paginar; sin cancelar/editar reservas; sin estado de mantenimiento para espacios; fechas dd/mm/aaaa sin `intl`; sin pruebas `flutter test` de estas pantallas (M4).
 - A2: `docs/migracion-aws.md` (14 secciones, 763 líneas); variables citadas verificadas contra `variables.tf`. Marcado «[No verificado]»: ids de winget, método PostgreSQL→MySQL (propuesta sin probar, exige ensayo), MySQL 8.4 en RDS, tiempos y precios. Hallazgos: S3 y ECR sin `force_destroy` (destroy falla hasta vaciarlos), `health_check_grace_period=120` s quizá corto en el primer arranque, `desired_capacity` en `ignore_changes`.
 - M4: verificado en este equipo: `flutter analyze` limpio, `flutter test` 38 en verde (cliente de API, AuthController, pantalla de login con dobles sin red), `flutter build apk --debug` OK (163 MB, `mobile/build/app/outputs/flutter-apk/app-debug.apk`), `mobile/README.md` escrito. Cambios: Panel pide `/reports/occupancy` solo si el rol es admin (el Programador recibía pantalla de error); `usesCleartextTraffic` movido al manifiesto de debug. NO verificado: instalar y correr el APK en emulador/teléfono, login contra la API real, release/AppBundle, todo iOS. El release se firma con la clave de depuración (no sirve para Google Play).
+
+## Cambio de rumbo (2026-11-30): de AWS a Azure
+- Motivo: la cuenta nueva de AWS bloquea EC2 con una service control policy de una organización gestionada por AWS (anti-abuso de cuentas nuevas). Pasar a Paid Plan y activar características avanzadas NO lo quitó. El Terraform de AWS (`infra/terraform/`) queda escrito y validado como referencia, sin desplegar.
+- Decisión: desplegar en Azure. Arquitectura elegida (más simple que la de AWS, pensada para una demo de pocos días):
+  - API Laravel: **Azure App Service** (Web App for Containers, Linux, mismo contenedor Docker que ya existe). HTTPS y autoescalado integrados; certificado gratis de App Service para el dominio personalizado.
+  - Base de datos: **Azure Database for MySQL Flexible Server** (Burstable B1ms).
+  - Web React: **Azure Static Web Apps** (o Blob + CDN).
+  - Imagen: **Azure Container Registry (ACR)** o registro ya existente.
+  - Secretos: App Settings del App Service (o Key Vault).
+  - IaC: Terraform con el proveedor `azurerm`, en carpeta nueva `infra/azure/` (no se toca `infra/terraform/` de AWS).
+- Cuenta: **Azure for Students** con el correo `@tecsup.edu.pe` (100 USD, sin tarjeta) si el correo califica; si no, cuenta gratuita normal (200 USD, 30 días, pide tarjeta pero no cobra).
+- Dominio: `legranhotel.store` (ya comprado en Hostinger) se reaprovecha. Subdominios `api.` y `app.`. El certificado de ACM de AWS ya no se usa (Azure da el suyo).
+- Sin cambios: la app Flutter (`mobile/`) y las pruebas k6 (`tests/k6/`) solo apuntan a la nueva URL; no dependen del cloud.
+
+## Progreso Azure (2026-11-30)
+- Infra de Azure escrita en `infra/azure/` (12 archivos) y validada: `terraform validate` OK (azurerm v4.81). `infra/terraform/` (AWS) intacto. Recursos: Resource Group, ACR (Basic), App Service Plan Linux B1 + Web App for Containers (API, imagen `api/Dockerfile.render`, puerto 10000, health `/api/v1/health`, pull por identidad administrada), MySQL Flexible B1ms 8.0 (firewall «Allow Azure services», TLS off), Static Web App Free (web), Budget con alerta. Dominios `api.`/`app.legranhotel.store` con certificado gratis de App Service/SWA, detrás de `enable_custom_domains` (despliegue en dos fases: crear DNS primero). Secretos (APP_KEY, GOOGLE_*, DEMO_PASSWORD) manuales; DB_PASSWORD lo genera Terraform. Migraciones automáticas al arrancar; seed con RUN_SEED=true. Costo ~30-35 USD/mes 24/7 (aprox, no verificado).
+- Azure CLI instalado (2.93).
+- Cuenta: Azure for Students falló (el correo `@tecsup.edu.pe` no es cuenta Microsoft — TECSUP usa Google — y la verificación académica pedía país y datos). Se va por la **cuenta gratuita normal de Azure** (200 USD, 30 días, pide tarjeta sin cobro). Pendiente que el usuario la cree.
+- Pasos que faltan tras tener la cuenta: `az login`; `terraform -chdir=infra/azure apply` (fase 1 sin dominios); construir y subir la imagen de la API al ACR; publicar el build de la web con el token de SWA; crear los CNAME/TXT que imprime `outputs.tf` en Hostinger; `enable_custom_domains=true` y apply (fase 2); cargar secretos; registrar redirect URI en Google; verificar `/api/v1/health`, login, app Flutter y k6.
+
+## Despliegue Azure COMPLETADO (2026-11-30/12-01)
+La cuenta nueva topó con tres restricciones antifraude (ver `docs/incidentes.md`): **B1 de App Service con cuota 0 en todas las regiones**, **MySQL no disponible en eastus**, y **ACR Tasks bloqueado**. Se resolvieron pivotando la infra:
+- **API en Azure Container Apps** (no App Service): plan Consumo, 0.5 vCPU/1 GiB, escala 1→5 réplicas por concurrencia HTTP (KEDA) — mejora el relato de cuellos de botella del entregable. Identidad de usuario con AcrPull. Logs a Log Analytics (stderr).
+- Todo en **westus2** (MySQL sí disponible); Static Web App en eastus2.
+- Imagen construida **local con Docker** + `docker push` (ACR Tasks no se puede).
+- `infra/azure/` reescrito: `app.tf` ahora es Log Analytics + identidad + entorno + Container App; `acr.tf`, `outputs.tf`, `variables.tf`, `main.tf` y `terraform.tfvars` ajustados. `terraform plan` limpio (sin drift) tras declarar el perfil «Consumption» e importar el Static Web App.
+
+**Vivo y verificado**: API `https://legrandhotel-prod-api.blackbay-7f3e6659.westus2.azurecontainerapps.io` (`/api/v1/health` → 200, base «ok» 13 ms, caché «ok»); web `https://lemon-glacier-0d5763d0f.5.azurestaticapps.net` (carga, habla con la API, CORS OK, login responde 401 con `attempts_left`).
+
+**Falta (solo el usuario, porque son sus secretos)**: `az containerapp secret set` con `google-client-id/secret` y `demo-password`; sembrar con el toggle `RUN_SEED=true`→`false`; registrar el redirect de Google (`terraform output google_redirect_uri`). Sin seed la base está vacía y no hay cuenta para entrar. Luego: k6 y app Flutter contra la URL de Azure.
