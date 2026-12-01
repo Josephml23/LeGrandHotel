@@ -19,11 +19,30 @@ import { BASE_URL, JSON_HEADERS, PASSWORD, auth, createUsers, isoDate } from './
 
 const USERS = Number(__ENV.USERS || 50)
 const RES_TOTAL = Number(__ENV.RES_TOTAL || 1000)
+const DURACION = __ENV.DURACION || '' // p. ej. '2m' o '120s'; vacío = lo más rápido posible
+const segundosDuracion = (() => {
+  const m = String(DURACION).match(/^(\d+)(s|m)$/)
+  if (!m) return 0
+  return m[2] === 'm' ? Number(m[1]) * 60 : Number(m[1])
+})()
 
 export const options = {
-  scenarios: {
-    reservas: { executor: 'shared-iterations', vus: USERS, iterations: RES_TOTAL, maxDuration: '20m' },
-  },
+  // Con DURACION (p. ej. "2m") reparte las RES_TOTAL reservas a ritmo fijo en ese tiempo
+  // (constant-arrival-rate); sin DURACION, las crea lo más rápido posible (shared-iterations).
+  scenarios: segundosDuracion > 0
+    ? {
+        reservas: {
+          executor: 'constant-arrival-rate',
+          rate: Math.max(1, Math.ceil(RES_TOTAL / segundosDuracion)), // reservas por segundo
+          timeUnit: '1s',
+          duration: DURACION,
+          preAllocatedVUs: USERS,
+          maxVUs: USERS,
+        },
+      }
+    : {
+        reservas: { executor: 'shared-iterations', vus: USERS, iterations: RES_TOTAL, maxDuration: '20m' },
+      },
   // setup() inicia sesión con USERS recepcionistas en serie; con muchos usuarios y latencia de red 60 s no
   // alcanzan. Súbelo con SETUP_TIMEOUT (p. ej. 300s para 200 usuarios).
   setupTimeout: __ENV.SETUP_TIMEOUT || '60s',
