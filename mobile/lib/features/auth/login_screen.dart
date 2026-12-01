@@ -21,6 +21,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
+  bool _googleBusy = false;
   String? _error;
   String? _emailError;
   int _attemptsLeft = 0;
@@ -71,6 +72,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (e.retryAfter > 0) _startCountdown(e.retryAfter);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Inicio de sesión de clientes con Google (abre el navegador y vuelve por el deep link).
+  Future<void> _google() async {
+    if (_googleBusy) return;
+    setState(() {
+      _googleBusy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authProvider.notifier).loginWithGoogle();
+      // El router redirige al inicio al haber sesión.
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      // El usuario cerró el navegador sin completar: no es un error que haya que mostrar.
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
     }
   }
 
@@ -139,6 +159,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text('Las cuentas del personal las crea el Administrador.', textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
+                  const SizedBox(height: 20),
+                  Row(children: [
+                    Expanded(child: Divider(color: t.border)),
+                    Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('¿Eres huésped?', style: TextStyle(color: t.muted, fontSize: 12))),
+                    Expanded(child: Divider(color: t.border)),
+                  ]),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _googleBusy ? null : _google,
+                    icon: _googleBusy
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.g_mobiledata, size: 28),
+                    label: Text(_googleBusy ? 'Abriendo…' : 'Continuar con Google'),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Con Google creas tu cuenta de cliente y reservas en línea.', textAlign: TextAlign.center, style: TextStyle(color: t.muted, fontSize: 12)),
                 ]),
               ),
             ),

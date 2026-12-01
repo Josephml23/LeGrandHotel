@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
@@ -46,7 +47,7 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> _bootstrap() async {
     final saved = await _store.read();
-    if (saved == null || saved.expired || !saved.user.isStaff) {
+    if (saved == null || saved.expired) {
       await _store.clear();
       state = const AuthState(loading: false);
       return;
@@ -57,10 +58,6 @@ class AuthController extends Notifier<AuthState> {
     try {
       final me = await _api.getOne('/auth/me');
       final user = AuthUser.fromJson(Map<String, dynamic>.from(me as Map));
-      if (!user.isStaff) {
-        await _drop();
-        return;
-      }
       await _apply(saved.copyWith(user: user));
       await refresh();
     } on ApiException {
@@ -103,6 +100,53 @@ class AuthController extends Notifier<AuthState> {
       throw ApiException(403, 'NOT_STAFF', 'Esta app es solo para el personal del hotel.');
     }
     await _apply(session);
+  }
+
+  /// Inicio de sesión de clientes con Google: abre el navegador en el endpoint de la API
+  /// (`?platform=app`), la API vuelve por el deep link `legrandhotel://auth-callback?token=...`,
+  /// y con ese token se consulta `/auth/me` para armar la sesión.
+  Future<void> loginWithGoogle() async {
+    final result = await FlutterWebAuth2.authenticate(
+      url: '${AppConfig.apiUrl}/auth/google/redirect?platform=app',
+      callbackUrlScheme: 'legrandhotel',
+    );
+    final uri = Uri.parse(result);
+    final error = uri.queryParameters['error'];
+    if (error != null) {
+      throw ApiException(
+        403,
+        'GOOGLE_ERROR',
+        error == 'google_personal'
+            ? 'Ese correo es del personal del hotel. Ingresa con tu correo y contraseña.'
+            : 'No se pudo iniciar sesión con Google. Intenta de nuevo.',
+      );
+    }
+    final token = uri.queryParameters['token'];
+    if (token == null || token.isEmpty) {
+      throw ApiException(500, 'GOOGLE_NO_TOKEN', 'No se recibió el acceso. Intenta de nuevo.');
+    }
+    final expiresAt = uri.queryParameters['expires_at'];
+    _api.setToken(token);
+    final me = await _api.getOne('/auth/me');
+    final user = AuthUser.fromJson(Map<String, dynamic>.from(me as Map));
+    await _apply(Session(
+      token: token,
+      expiresAt: expiresAt == null ? null : DateTime.tryParse(expiresAt),
+      user: user,
+    ));
+  }
+
+  /// Relee `/auth/me` y actualiza el usuario de la sesión (p. ej. tras guardar el perfil del cliente).
+  Future<void> refreshUser() async {
+    final current = state.session;
+    if (current == null) return;
+    try {
+      final me = await _api.getOne('/auth/me');
+      final user = AuthUser.fromJson(Map<String, dynamic>.from(me as Map));
+      await _apply(current.copyWith(user: user));
+    } on ApiException {
+      // Sin conexión: se mantiene el usuario que había.
+    }
   }
 
   /// `POST /auth/refresh`: cambia el token por uno nuevo.

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Frontend;
+use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Laravel\Socialite\Facades\Socialite;
@@ -18,9 +19,15 @@ use Throwable;
  */
 class GoogleAuthController extends Controller
 {
-    public function redirect(): RedirectResponse
+    /** Esquema de la app móvil al que vuelve el callback cuando el flujo nació en la app. */
+    private const APP_CALLBACK = 'legrandhotel://auth-callback';
+
+    public function redirect(Request $request): RedirectResponse
     {
-        return $this->google()->redirect();
+        // El origen (web o app) viaja en `state`; Google lo devuelve tal cual al callback.
+        $state = $request->query('platform') === 'app' ? 'app' : 'web';
+
+        return $this->google()->with(['state' => $state])->redirect();
     }
 
     private function google(): GoogleProvider
@@ -33,14 +40,14 @@ class GoogleAuthController extends Controller
         return $driver->stateless();
     }
 
-    public function callback(): RedirectResponse
+    public function callback(Request $request): RedirectResponse
     {
-        $frontend = Frontend::url();
+        $isApp = $request->query('state') === 'app';
 
         try {
             $googleUser = $this->google()->user();
         } catch (Throwable) {
-            return redirect()->away("{$frontend}/login?error=google");
+            return $this->fail($isApp, 'google');
         }
 
         $user = User::where('google_id', $googleUser->getId())
@@ -49,7 +56,7 @@ class GoogleAuthController extends Controller
 
         // Google es solo para clientes: el personal entra con su correo y contraseña.
         if ($user && ! $user->hasRole(Role::CLIENT)) {
-            return redirect()->away("{$frontend}/login?error=google_personal");
+            return $this->fail($isApp, 'google_personal');
         }
 
         $user = DB::transaction(function () use ($googleUser, $user) {
@@ -76,8 +83,26 @@ class GoogleAuthController extends Controller
         });
 
         $token = AuthController::issueToken($user, 'google');
+        $expires = urlencode((string) $token['expires_at']);
 
-        // El token va en el fragmento (#): no se envía al servidor ni queda en logs de acceso.
-        return redirect()->away("{$frontend}/auth/callback#token={$token['token']}&expires_at=".urlencode((string) $token['expires_at']));
+        if ($isApp) {
+            // A la app el token va en la query de un esquema propio (lo intercepta la app, no un servidor).
+            return redirect()->away(self::APP_CALLBACK."?token={$token['token']}&expires_at={$expires}");
+        }
+
+        // A la web el token va en el fragmento (#): no se envía al servidor ni queda en logs de acceso.
+        $frontend = Frontend::url();
+
+        return redirect()->away("{$frontend}/auth/callback#token={$token['token']}&expires_at={$expires}");
+    }
+
+    /** Vuelve a la web o a la app con un error en la URL, según de dónde nació el flujo. */
+    private function fail(bool $isApp, string $error): RedirectResponse
+    {
+        if ($isApp) {
+            return redirect()->away(self::APP_CALLBACK."?error={$error}");
+        }
+
+        return redirect()->away(Frontend::url()."/login?error={$error}");
     }
 }
