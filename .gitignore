@@ -36,3 +36,6 @@ tests/k6/.tokens-clientes.json
 # Cachés de Python
 __pycache__/
 *.pyc
+
+# APK del móvil (artefacto de build; se despliega a mano al Static Web App)
+web/public/legrandhotel.apk

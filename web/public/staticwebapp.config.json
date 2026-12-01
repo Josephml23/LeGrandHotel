@@ -2,7 +2,10 @@
   "$schema": "https://json.schemastore.org/staticwebapp.config.json",
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/*.{css,js,png,jpg,jpeg,gif,svg,webp,ico,woff,woff2,ttf,map,json,txt}"]
+    "exclude": ["/assets/*", "/*.{css,js,png,jpg,jpeg,gif,svg,webp,ico,woff,woff2,ttf,map,json,txt,apk}"]
+  },
+  "mimeTypes": {
+    ".apk": "application/vnd.android.package-archive"
   },
   "responseOverrides": {
     "404": {

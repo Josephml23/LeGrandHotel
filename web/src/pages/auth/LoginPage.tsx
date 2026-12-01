@@ -125,6 +125,9 @@ export function LoginPage() {
       <span className="divider-text">{t('¿Eres huésped?')}</span>
       <a className="btn" href={`${API_URL}/auth/google/redirect`}>{t('Continuar con Google')}</a>
       <p className="muted small">{t('Con Google creas tu cuenta de cliente y reservas en línea. Las cuentas del personal las crea el hotel.')}</p>
+      <span className="divider-text">{t('App móvil')}</span>
+      <a className="btn" href="/legrandhotel.apk" download>{t('Descargar la app para Android')}</a>
+      <p className="muted small">{t('App del personal del hotel para celulares Android. En iPhone, usa esta misma web desde el navegador.')}</p>
     </AuthLayout>
   )
 }

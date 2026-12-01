@@ -22,8 +22,11 @@ const RES_TOTAL = Number(__ENV.RES_TOTAL || 1000)
 
 export const options = {
   scenarios: {
-    reservas: { executor: 'shared-iterations', vus: USERS, iterations: RES_TOTAL, maxDuration: '15m' },
+    reservas: { executor: 'shared-iterations', vus: USERS, iterations: RES_TOTAL, maxDuration: '20m' },
   },
+  // setup() inicia sesión con USERS recepcionistas en serie; con muchos usuarios y latencia de red 60 s no
+  // alcanzan. Súbelo con SETUP_TIMEOUT (p. ej. 300s para 200 usuarios).
+  setupTimeout: __ENV.SETUP_TIMEOUT || '60s',
   thresholds: {
     http_req_failed: ['rate<0.05'],
     'checks': ['rate>0.95'],
